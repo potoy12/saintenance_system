@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'ADMIN';
+    }
+
+    function isStaff() {
+      return isSignedIn() && (getUserRole() in ['ADMIN', 'SUPERVISOR', 'TECHNICIAN']);
+    }
+
+    // 1. User Profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      
+      function isValidUser(data) {
+        return data.fullName is string && data.fullName.size() <= 100 &&
+               data.email is string && data.email.size() <= 100 &&
+               data.role in ['ADMIN', 'SUPERVISOR', 'TECHNICIAN'] &&
+               data.createdAt is timestamp;
+      }
+
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming());
+      allow update: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming()) && incoming().email == existing().email && incoming().role == existing().role;
+      allow update: if isAdmin() && isValidUser(incoming()) && incoming().email == existing().email;
+    }
+
+    // 2. Maintenance Tasks
+    match /tasks/{taskId} {
+      allow read: if isStaff();
+      
+      function isValidTask(data) {
+        return data.title is string && data.title.size() <= 200 &&
+               data.type in ['PREVENTIVE', 'CORRECTIVE'] &&
+               data.status in ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+               data.priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] &&
+               data.location is string && data.location.size() <= 200 &&
+               data.createdBy == request.auth.uid &&
+               data.createdAt == request.time &&
+               data.updatedAt == request.time;
+      }
+
+      allow create: if isStaff() && isValidTask(incoming());
+      
+      allow update: if isStaff() && (
+        // Admin/Supervisor can update everything
+        (isAdmin() || getUserRole() == 'SUPERVISOR') ||
+        // Technicians can only update status and updatedAt
+        (getUserRole() == 'TECHNICIAN' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'completedAt']))
+      );
+    }
+
+    // 3. Inventory
+    match /inventory/{itemId} {
+      allow read: if isStaff();
+      allow write: if isAdmin() || (isSignedIn() && getUserRole() == 'SUPERVISOR');
+    }
+
+    // 4. Material Usage
+    match /usage/{usageId} {
+      allow read: if isStaff();
+      allow create: if isStaff(); // Log usage when task is worked on
+    }
+
+    // 5. Incident Reports (Publicly accessible for creation)
+    match /incidents/{incidentId} {
+      allow create: if true && // Public can report
+               incoming().status == 'OPEN' &&
+               incoming().createdAt == request.time &&
+               incoming().title is string && incoming().title.size() <= 200;
+      
+      allow read, update: if isStaff();
+    }
+  }
+}

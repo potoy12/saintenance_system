@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user roles and basic info.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "SUPERVISOR", "TECHNICIAN"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "role", "createdAt"]
+    },
+    "MaintenanceTask": {
+      "title": "Maintenance Task",
+      "description": "A preventive or corrective maintenance task.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string", "enum": ["PREVENTIVE", "CORRECTIVE"] },
+        "status": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "location": { "type": "string" },
+        "assignedTo": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "type", "status", "priority", "location", "createdBy", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "Inventory Item",
+      "description": "Physical materials used for maintenance.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "type": { "type": "string" },
+        "stockQuantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "minStockLevel": { "type": "number" },
+        "lastRestockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "stockQuantity", "unit", "minStockLevel"]
+    },
+    "TaskMaterial": {
+      "title": "Task Material usage",
+      "description": "Records material consumption per task.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "materialId": { "type": "string" },
+        "quantityUsed": { "type": "number" }
+      },
+      "required": ["taskId", "materialId", "quantityUsed"]
+    },
+    "IncidentReport": {
+      "title": "Incident Report",
+      "description": "Reports from external staff.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "location": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "relatedTaskId": { "type": "string" }
+      },
+      "required": ["title", "description", "location", "reporterName", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "UserProfile",
+      "description": "Central user directory."
+    },
+    "tasks": {
+      "schema": "MaintenanceTask",
+      "description": "Maintenance job orders."
+    },
+    "inventory": {
+      "schema": "InventoryItem",
+      "description": "Material inventory."
+    },
+    "usage": {
+      "schema": "TaskMaterial",
+      "description": "Material usage logs."
+    },
+    "incidents": {
+      "schema": "IncidentReport",
+      "description": "Public incident reporting channel."
+    }
+  }
+}
